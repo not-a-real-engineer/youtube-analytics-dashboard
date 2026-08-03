@@ -1,0 +1,28 @@
+{
+  "generated": "2026-01-15",
+  "start": "2025-12-18",
+  "end": "2026-01-15",
+  "days": 28,
+  "metrics": {
+    "views": 41230,
+    "estimatedMinutesWatched": 187200,
+    "averageViewDuration": 252,
+    "averageViewPercentage": 38.4,
+    "subscribersGained": 85,
+    "subscribersLost": 6
+  },
+  "top_videos": [
+    ["demo0000001", 7200, 9800, 41.2],
+    ["demo0000002", 4560, 6100, 44.0],
+    ["demo0000003", 3120, 5300, 37.5],
+    ["demo0000004", 2010, 3900, 33.1],
+    ["demo0000005", 1440, 2600, 46.8]
+  ],
+  "video_titles": {
+    "demo0000001": "Rainy Night Jazz · 3H",
+    "demo0000002": "Morning Focus Mix · 1H",
+    "demo0000003": "Deep Work Ambient · 2H",
+    "demo0000004": "Cafe Piano · 1H",
+    "demo0000005": "Sleep Rain · 8H"
+  }
+}

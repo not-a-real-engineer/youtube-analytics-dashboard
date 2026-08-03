@@ -1,0 +1,11 @@
+{
+  "_comment": "Copy this file to channels.json and fill in real channel IDs. channels.json is gitignored.",
+  "self": {
+    "channel_id": "UC_XXXXXXXXXXXXXXXXXXXXXX",
+    "title": "My Channel"
+  },
+  "competitors": [
+    { "channel_id": "UC_YYYYYYYYYYYYYYYYYYYYYY", "title": "Competitor One" },
+    { "channel_id": "UC_ZZZZZZZZZZZZZZZZZZZZZZ", "title": "Competitor Two" }
+  ]
+}

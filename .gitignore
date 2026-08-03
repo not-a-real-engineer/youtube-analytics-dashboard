@@ -1,0 +1,25 @@
+# Secrets — never commit
+token.json
+client_secret*.json
+.env
+*.key
+
+# Private config
+channels.json
+
+# Generated data (local only)
+history.csv
+analytics_latest.json
+analytics_history.csv
+dashboard.html
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+
+# Exception: keep the fictional demo dataset
+!sample_data/history.csv
+!sample_data/analytics_latest.json
