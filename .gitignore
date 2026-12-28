@@ -28,3 +28,4 @@ __pycache__/
 !sample_data/history.csv
 !sample_data/analytics_latest.json
 !sample_data/comments.json
+!sample_data/analytics_history.csv

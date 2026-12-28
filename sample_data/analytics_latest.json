@@ -1,7 +1,7 @@
 {
   "generated": "2026-01-15",
   "start": "2025-12-18",
-  "end": "2026-01-15",
+  "end": "2026-01-14",
   "days": 28,
   "metrics": {
     "views": 39084,
@@ -229,9 +229,9 @@
       71200
     ],
     [
-      "BROWSE",
-      9110,
-      41800
+      "SUBSCRIBER",
+      11490,
+      51000
     ],
     [
       "SUGGESTED_VIDEO",
@@ -242,11 +242,6 @@
       "PLAYLIST",
       4020,
       19600
-    ],
-    [
-      "SUBSCRIBER",
-      2380,
-      9200
     ],
     [
       "EXT_URL",
@@ -364,7 +359,7 @@
   "playlists": {
     "playlistStarts": 3980,
     "viewsPerPlaylistStart": 2.4,
-    "averageTimeInPlaylist": 1560
+    "averageTimeInPlaylist": 26
   },
   "retention": [
     {

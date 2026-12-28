@@ -7,11 +7,12 @@ straight from the official Google APIs. No SaaS, no subscription, nothing leaves
 
 **Standard library only. No `pip install`. Python 3.8+.**
 
-![Demo dashboard — overview](docs/demo.png)
+![Demo dashboard, Overview tab](docs/demo.png)
 
 <p align="center">
-  <img src="docs/demo-videos.png" width="49%" alt="Top videos, retention curves and comments">
-  <img src="docs/demo-competitive.png" width="49%" alt="Geography, devices, trends and competitive landscape">
+  <img src="docs/demo-pulls.png" width="32%" alt="Pulls tab: each past pull compared with the one before">
+  <img src="docs/demo-videos.png" width="32%" alt="Videos tab: top videos and retention curves">
+  <img src="docs/demo-competitive.png" width="32%" alt="Competitors tab: trends and channel ranking">
 </p>
 
 > All screenshots are the built-in **demo** render (`build_dashboard.py --demo`) using a
@@ -27,10 +28,12 @@ straight from the official Google APIs. No SaaS, no subscription, nothing leaves
   - **audience-retention curves** for your top videos (with vs-peers percentile)
   - **discovery**: traffic sources, top YouTube search terms, geography, device types
   - a real **daily watch-hours** trend, plus playlist performance
+- **Pull-by-pull comparison** — every past pull side by side, with what went up or down since the
+  one before.
 - **Audience comments** — the actual words viewers leave, pulled fresh each refresh.
 - **Local history** — one idempotent row per channel per day, in a plain CSV.
-- **Self-contained dashboard** — a single static `dashboard.html` (inline CSS + one tiny sort
-  script), no external assets, no runtime dependencies.
+- **Self-contained dashboard** — a single static `dashboard.html` (inline CSS + a tiny script
+  for tabs and sorting), no external assets, no runtime dependencies.
 - **Zero-terminal mode** — `serve.py` opens a local control page: paste your API key once, click
   Refresh, watch the dashboard rebuild.
 - **Private by design** — every secret and all generated data is gitignored; no telemetry.
@@ -42,6 +45,10 @@ straight from the official Google APIs. No SaaS, no subscription, nothing leaves
 3. Create an **API key** (for public stats) and an **OAuth client ID → Desktop app** (for your
    private analytics). Download the OAuth client as `client_secret.json` into this folder.
 4. On the OAuth **consent screen**, add your own Google account as a **test user**.
+
+While the consent screen is in **Testing**, Google expires the saved authorization after 7 days.
+The next pull then opens the consent page in your browser again; approve it and the pull continues.
+Google's documented way around this is to publish the app; that has not been tested with this tool.
 
 ## Usage
 
@@ -93,7 +100,10 @@ python3 build_dashboard.py --demo   # renders dashboard.html from sample_data/
   labelled line chart with "nice" axis ticks, and retention curves — no charting library. Series
   identity never rides on colour alone; value labels are direct and hover tooltips are native SVG.
 - **Static output.** `build_dashboard.py` emits one HTML file with inline CSS and a tiny inline
-  sort script — open it directly, commit nothing, share only a screenshot.
+  script — open it directly, commit nothing, share only a screenshot.
+
+- **Local page, local only.** `serve.py` listens on localhost and refuses requests that come from
+  other websites.
 
 ## Configuration
 

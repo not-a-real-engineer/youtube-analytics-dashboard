@@ -26,15 +26,17 @@ ACCENT = "#3B82F6"                      # single chart hue (any hex)
 # ---------------------------------------------------------------------------
 
 ACCENT_HI = "#60A5FA"
+UP = "#7fd6a6"                          # change in the good direction
+DOWN = "#e58a72"
 
 # Friendly labels for YouTube's traffic-source / device / country codes.
 TRAFFIC_LABELS = {
     "YT_SEARCH": "YouTube search", "SUGGESTED_VIDEO": "Suggested videos",
-    "RELATED_VIDEO": "Suggested videos", "BROWSE": "Browse / home",
+    "RELATED_VIDEO": "Suggested videos",
     "PLAYLIST": "Playlists", "YT_PLAYLIST_PAGE": "Playlist pages",
     "YT_CHANNEL": "Channel page", "EXT_URL": "External sites",
     "NO_LINK_OTHER": "Direct / unknown", "NO_LINK_EMBEDDED": "Embedded players",
-    "SUBSCRIBER": "Subscriptions feed", "NOTIFICATION": "Notifications",
+    "SUBSCRIBER": "Home / subscriptions", "NOTIFICATION": "Notifications",
     "YT_OTHER_PAGE": "Other YouTube", "HASHTAGS": "Hashtags",
     "SHORTS": "Shorts feed", "ADVERTISING": "Advertising",
     "END_SCREEN": "End screens", "ANNOTATION": "Cards / end screens",
@@ -64,6 +66,16 @@ def load_history(path):
 
 def load_json(path):
     return json.load(open(path, encoding="utf-8")) if os.path.exists(path) else None
+
+
+def load_pulls(path, days):
+    """Past extractions with the same window length, oldest first (analytics_history.csv)."""
+    if not os.path.exists(path):
+        return []
+    with open(path, newline="", encoding="utf-8") as fh:
+        rows = [{k: (v if k == "date" else float(v or 0)) for k, v in r.items()}
+                for r in csv.DictReader(fh)]
+    return sorted((r for r in rows if r["days"] == days), key=lambda r: r["date"])
 
 
 def own_channel_id(demo, config="channels.json"):
@@ -233,7 +245,7 @@ def line_chart(points, unit="subs"):
 
 def retention_chart(curve):
     """curve: [[posRatio 0-1, audienceWatchRatio, relPerf], ...] -> retention-curve SVG.
-    1.0 (dashed) = this video's average; a steep early drop = the intro loses people."""
+    1.0 (dashed) = that moment is watched once per view; rewatching can push it higher."""
     curve = [c for c in curve if c and c[1] is not None]
     if len(curve) < 2:
         return '<div class="muted">Not enough data for a retention curve.</div>'
@@ -244,7 +256,7 @@ def retention_chart(curve):
     ref = (f'<line x1="{padL}" y1="{Y(1.0):.1f}" x2="{W-padR}" y2="{Y(1.0):.1f}" '
            f'stroke="rgba(226,232,240,0.28)" stroke-width="1" stroke-dasharray="4 4"/>'
            f'<text x="{W-padR}" y="{Y(1.0)-4:.1f}" text-anchor="end" '
-           f'fill="rgba(226,232,240,0.45)" font-size="10">avg (1.0)</text>')
+           f'fill="rgba(226,232,240,0.45)" font-size="10">once per view (1.0)</text>')
     path = " ".join(f"{'M' if i==0 else 'L'}{X(c[0]):.1f},{Y(c[1]):.1f}" for i, c in enumerate(curve))
     area = (f"M{X(curve[0][0]):.1f},{H-padB} " +
             " ".join(f"L{X(c[0]):.1f},{Y(c[1]):.1f}" for c in curve) +
@@ -256,6 +268,68 @@ def retention_chart(curve):
     return (f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="retention curve">'
             f'{ref}<path d="{area}" fill="{ACCENT}" opacity="0.12"/>'
             f'<path d="{path}" fill="none" stroke="{ACCENT}" stroke-width="2"/>{xl}</svg>')
+
+
+def sparkline(vals, w=132, h=34):
+    """Tiny trend line; the last dot is coloured by the last move."""
+    if len(vals) < 2:
+        return '<div class="muted">one pull so far</div>'
+    lo, span, pad = min(vals), (max(vals) - min(vals)) or 1, 3
+    pts = [(pad + (w - 2 * pad) * i / (len(vals) - 1), h - pad - (h - 2 * pad) * (v - lo) / span)
+           for i, v in enumerate(vals)]
+    line = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+    return (f'<svg viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="trend">'
+            f'<polyline points="{line}" fill="none" stroke="{ACCENT}" stroke-width="1.6"/>'
+            f'<circle cx="{pts[-1][0]:.1f}" cy="{pts[-1][1]:.1f}" r="2.6" '
+            f'fill="{UP if vals[-1] >= vals[-2] else DOWN}"/></svg>')
+
+
+def delta(cur, prev, fmt):
+    """Change since the previous pull, with an arrow so it never relies on colour alone."""
+    if prev is None or cur is None:
+        return ""
+    d = cur - prev
+    if not d:
+        return '<span class="muted">no change</span>'
+    return f'<span style="color:{UP if d > 0 else DOWN}">{"▲" if d > 0 else "▼"} {fmt(abs(d))}</span>'
+
+
+def pulls_view(pulls, own_rows):
+    """Compare every past pull: a card per metric, then a table with changes."""
+    if not pulls:
+        return ('<div class="hint">Nothing to compare yet. Each run of yt_analytics.py adds a '
+                'row to analytics_history.csv, and this tab fills in.</div>')
+    subs = {r["date"]: r["subs"] for r in own_rows}
+    days = int(pulls[0]["days"])
+    whole, pct = (lambda v: f"{v:,.0f}"), (lambda v: f"{v:.1f}%")
+    cols = [("Subscribers", [subs.get(p["date"]) for p in pulls], whole),
+            (f"Views ({days}d)", [p["views"] for p in pulls], whole),
+            (f"Watch hours ({days}d)", [p["watch_hours"] for p in pulls], whole),
+            ("Avg view %", [p["avg_view_pct"] for p in pulls], pct),
+            ("Avg view duration", [p["avg_view_duration_s"] for p in pulls], fmt_hms),
+            (f"Net subs ({days}d)", [p["subs_gained"] - p["subs_lost"] for p in pulls], whole),
+            (f"Comments ({days}d)", [p["comments"] for p in pulls], whole)]
+    cards = []
+    for name, vals, fmt in cols:
+        known = [v for v in vals if v is not None]
+        if known:
+            cards.append(f'<div class="kpi"><div class="kpi-lbl">{esc(name)}</div>'
+                         f'<div class="kpi-val">{fmt(known[-1])}</div>{sparkline(known)}'
+                         f'<div class="kpi-sub">{delta(known[-1], known[-2], fmt) if len(known) > 1 else ""}'
+                         f'</div></div>')
+    head = "".join(f'<th class="num">{esc(name)}</th>' for name, _, _ in cols)
+    body = []
+    for i in reversed(range(len(pulls))):
+        cells = "".join(
+            f'<td class="num">{"—" if vals[i] is None else fmt(vals[i])}<br>'
+            f'<small>{delta(vals[i], vals[i - 1] if i else None, fmt)}</small></td>'
+            for _, vals, fmt in cols)
+        body.append(f'<tr><td>{fmt_date(pulls[i]["date"])}</td>{cells}</tr>')
+    return (f'<h2>Pull by pull · {days}-day window</h2><div class="kpis">{"".join(cards)}</div>'
+            + section("Every pull", f'<div class="scroll"><table><thead><tr><th>Pull</th>{head}</tr>'
+                      f'</thead><tbody>{"".join(body)}</tbody></table></div>',
+                      "Newest first. The small number is the change since the pull before it. "
+                      "Pulls closer together than the window overlap, so they share days."))
 
 
 def kpi(label, value, sub=""):
@@ -271,7 +345,7 @@ def section(title, body, note=""):
 
 # --- page assembly ----------------------------------------------------------
 
-def build_html(hist, an, com, own_id):
+def build_html(hist, an, com, own_id, pulls=()):
     today = datetime.date.today().isoformat()
 
     latest_date = max((r["date"] for r in hist), default=None)
@@ -293,7 +367,7 @@ def build_html(hist, an, com, own_id):
             kpi("Avg view %", f"{m.get('averageViewPercentage',0):.1f}%", "of runtime watched"),
             kpi("Subs gained", f"+{int(m.get('subscribersGained',0))}",
                 f"{int(m.get('subscribersLost',0))} lost · net "
-                f"+{int(m.get('subscribersGained',0))-int(m.get('subscribersLost',0))}"),
+                f"{int(m.get('subscribersGained',0))-int(m.get('subscribersLost',0)):+d}"),
             kpi("Views", f"{int(m.get('views',0)):,}", f"{an['days']}d"),
         ])
         extras = []
@@ -307,7 +381,7 @@ def build_html(hist, an, com, own_id):
         if pl:
             extras.append(kpi("Playlist starts", f"{int(pl.get('playlistStarts',0)):,}",
                               "sessions begun in a playlist"))
-            extras.append(kpi("Avg time in playlist", fmt_hms(pl.get("averageTimeInPlaylist", 0)),
+            extras.append(kpi("Avg time in playlist", fmt_hms(pl.get("averageTimeInPlaylist", 0) * 60),
                               "per playlist session"))
         kpis2 = "".join(extras)
 
@@ -326,7 +400,7 @@ def build_html(hist, an, com, own_id):
                 f'<td class="num" data-v="{hrs:.3f}">{hrs:,.1f} h</td>'
                 f'<td class="num" data-v="{int(views)}">{int(views):,}</td>'
                 f'<td class="num" data-v="{avgpct:.3f}">{avgpct:.1f}%</td>'
-                f'<td class="num" data-v="{int(subs)}">+{int(subs)}</td>'
+                f'<td class="num" data-v="{int(subs)}">{int(subs):+d}</td>'
                 f'</tr>')
         tv = (
             '<table id="topvids"><thead><tr>'
@@ -345,7 +419,7 @@ def build_html(hist, an, com, own_id):
         if ts:
             traffic_html = section(
                 "How viewers find you · traffic sources", magnitude_bars(ts),
-                "Search + Browse + Suggested = the algorithm working for you.")
+                "Search, home and suggested views are YouTube showing you to people.")
 
         st = an.get("search_terms", [])
         if st:
@@ -386,7 +460,7 @@ def build_html(hist, an, com, own_id):
             "Audience retention · top videos by watch time",
             '<div style="display:flex;flex-direction:column;gap:24px">' + "".join(blocks) + "</div>",
             "0% = video start, 100% = end. Higher = more of the audience still watching; a "
-            "steep early drop means the intro loses people. Dashed line is the video's average.")
+            "steep early drop means the intro loses people. Dashed line = watched once per view.")
 
     # ---- comments ----
     com_html = ""
@@ -429,6 +503,7 @@ def build_html(hist, an, com, own_id):
   .kpis{{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}}
   .kpis+.kpis{{margin-top:14px}}
   .kpi{{background:var(--card);border:1px solid rgba(226,232,240,.08);border-radius:16px;padding:18px}}
+  .kpi svg{{display:block;max-width:100%;margin-top:6px}}
   .kpi-val{{font-size:28px;font-weight:700;color:var(--teal)}}
   .kpi-lbl{{font-size:14px;margin-top:4px}} .kpi-sub{{font-size:12px;color:var(--mut);margin-top:4px}}
   .card{{background:var(--card);border:1px solid rgba(226,232,240,.08);border-radius:16px;padding:20px 22px}}
@@ -441,28 +516,50 @@ def build_html(hist, an, com, own_id):
   td a{{color:var(--ink);text-decoration:none;border-bottom:1px solid rgba(226,232,240,.18)}}
   td a:hover{{color:var(--teal);border-color:var(--teal)}}
   rect,circle{{transition:opacity .12s}} rect:hover,circle:hover{{opacity:.82}}
+  .scroll{{overflow-x:auto}} small{{font-size:12px}}
+  nav{{display:flex;flex-wrap:wrap;gap:6px;margin:22px 0 0}}
+  nav button{{background:none;color:var(--mut);border:1px solid rgba(226,232,240,.14);border-radius:999px;
+    padding:7px 15px;font:inherit;font-size:14px;cursor:pointer}}
+  nav button[aria-selected=true]{{background:var(--card);color:var(--ink);border-color:var(--teal)}}
   .foot{{color:var(--mut);font-size:12px;margin-top:30px}}
 </style></head><body><div class="wrap">
   <header><h1>{esc(DASHBOARD_TITLE)}</h1><div class="date">generated {fmt_date(today)}</div></header>
   <div class="date">You: <b style="color:var(--ink)">{own_now_s} subscribers</b>{window}</div>
 
+  <nav role="tablist" hidden></nav>
+
+  <section data-tab="Overview">
   <h2>Your channel · last {an['days'] if an else 28} days</h2>
   <div class="kpis">{kpis or '<div class="kpi"><div class="kpi-lbl">Run ./refresh.sh (or --demo) to populate</div></div>'}</div>
   {f'<div class="kpis">{kpis2}</div>' if kpis2 else ''}
 
   {daily_html}
-  {traffic_html}
-  {search_html}
+  </section>
 
+  <section data-tab="Pulls">
+  {pulls_view(pulls, [r for r in hist if r["channel_id"] == own_id])}
+  </section>
+
+  <section data-tab="Videos">
   <h2>Top videos by watch time</h2>
   <div class="hint">Titles resolved via the Data API. Click a numeric header to re-sort.</div>
   <div class="card">{tv}</div>
 
   {ret_html}
-  {com_html}
+  </section>
+
+  <section data-tab="Discovery">
+  {traffic_html or '<h2>Discovery</h2><div class="hint">No data yet.</div>'}
+  {search_html}
   {geo_html}
   {dev_html}
+  </section>
 
+  <section data-tab="Audience">
+  {com_html or '<h2>Comments</h2><div class="hint">No comments yet.</div>'}
+  </section>
+
+  <section data-tab="Competitors">
   <h2>Subscribers over time</h2>
   <div class="card">{line_chart(own_series)}</div>
 
@@ -474,10 +571,27 @@ def build_html(hist, an, com, own_id):
 
   <h2>Competitive landscape · total views ({fmt_date(latest_date) if latest_date else 'n/a'})</h2>
   <div class="card">{bar_chart(view_bars)}</div>
+  </section>
 
   <div class="foot">Local dashboard · built from history.csv + analytics_latest.json · nothing leaves this machine.</div>
 </div>
 <script>
+  // Tabs. Without JavaScript every section simply stays visible.
+  (function(){{
+    var nav = document.querySelector('nav'), secs = document.querySelectorAll('section[data-tab]');
+    function show(name){{
+      secs.forEach(function(s){{ s.hidden = s.dataset.tab !== name; }});
+      nav.querySelectorAll('button').forEach(function(b){{
+        b.setAttribute('aria-selected', b.textContent === name); }});
+    }}
+    secs.forEach(function(s){{
+      var b = document.createElement('button');
+      b.textContent = s.dataset.tab; b.setAttribute('role', 'tab');
+      b.addEventListener('click', function(){{ show(s.dataset.tab); }});
+      nav.appendChild(b);
+    }});
+    nav.hidden = false; show('Overview');
+  }})();
   // Click-to-sort the top-videos table on any numeric column.
   (function(){{
     var t = document.getElementById('topvids'); if(!t) return;
@@ -507,6 +621,7 @@ def main():
     ap.add_argument("--history", default="history.csv")
     ap.add_argument("--analytics", default="analytics_latest.json")
     ap.add_argument("--comments", default="comments.json")
+    ap.add_argument("--pulls", default="analytics_history.csv")
     ap.add_argument("--out", default="dashboard.html")
     args = ap.parse_args()
 
@@ -515,15 +630,19 @@ def main():
         history_path = os.path.join(base, "history.csv")
         analytics_path = os.path.join(base, "analytics_latest.json")
         comments_path = os.path.join(base, "comments.json")
+        pulls_path = os.path.join(base, "analytics_history.csv")
     else:
         history_path, analytics_path, comments_path = args.history, args.analytics, args.comments
+        pulls_path = args.pulls
 
     hist = load_history(history_path)
     an = load_json(analytics_path)
     com = load_json(comments_path)
     own_id = own_channel_id(args.demo)
 
-    html = build_html(hist, an, com, own_id)
+    pulls = load_pulls(pulls_path, an["days"] if an else 28)
+
+    html = build_html(hist, an, com, own_id, pulls)
     with open(args.out, "w", encoding="utf-8") as fh:
         fh.write(html)
     print(f"Wrote {args.out}" + (" (demo)" if args.demo else "")

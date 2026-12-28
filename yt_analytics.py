@@ -202,7 +202,7 @@ def main():
     args = ap.parse_args()
 
     end = dt.date.today() - dt.timedelta(days=2)   # analytics lag ~2 days
-    start = end - dt.timedelta(days=args.days)
+    start = end - dt.timedelta(days=args.days - 1)  # both ends are counted
     s, e = start.isoformat(), end.isoformat()
 
     token = get_access_token(args.token)

@@ -26,6 +26,7 @@ import http.server
 import socketserver
 
 PORT = 8765
+HERE = os.path.dirname(os.path.abspath(__file__))
 KEY_FILE = ".yt_api_key"
 TITLE = "YouTube Analytics"
 ACCENT = "#3B82F6"
@@ -239,7 +240,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _is_local(self):
+        """Only answer our own page. The Host check stops DNS rebinding (another site
+        pointing its name at this machine); the Origin check stops cross-site POSTs."""
+        port = self.server.server_address[1]
+        hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
+        origin = self.headers.get("Origin")
+        if self.headers.get("Host") in hosts and (
+                origin is None or origin in {f"http://{h}" for h in hosts}):
+            return True
+        self._send(403, "forbidden", "text/plain")
+        return False
+
     def do_GET(self):
+        if not self._is_local():
+            return
         path = urllib.parse.urlparse(self.path).path
         if path == "/":
             self._send(200, PAGE.replace("__TITLE__", TITLE).replace("__ACCENT__", ACCENT))
@@ -264,6 +279,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._send(404, "not found")
 
     def do_POST(self):
+        if not self._is_local():
+            return
         path = urllib.parse.urlparse(self.path).path
         if path == "/refresh":
             self._send(200, json.dumps({"started": start_refresh()}), "application/json")
@@ -295,6 +312,7 @@ def main():
     ap = argparse.ArgumentParser(description="Local control page for the dashboard.")
     ap.add_argument("--port", type=int, default=PORT)
     args = ap.parse_args()
+    os.chdir(HERE)      # data files live next to the scripts
     try:
         srv = socketserver.ThreadingTCPServer(("localhost", args.port), Handler)
     except OSError:
